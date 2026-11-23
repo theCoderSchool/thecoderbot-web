@@ -1,0 +1,121 @@
+// The bot's cartoon face, drawn on a canvas. Ported from render_eyes() in thecoderbot-pi (preview.py).
+const BG = "#0a1432", WHITE = "#f5faff", PUPIL = "#141e46", NOSE = "#ff965a", ACCENT = "#a0dcff";
+
+// How closed the eyelids are at time t (0 = open, 1 = shut): a quick blink every ~4 s, and a second one
+// soon after now and then so it doesn't look mechanical.
+export function blinkAmount(t) {
+  for (const [period, offset] of [[4.3, 0.0], [11.0, 0.35]]) {
+    const phase = (t + offset) % period;
+    if (phase < 0.16) return 1 - Math.abs(phase - 0.08) / 0.08;
+  }
+  return 0;
+}
+
+/**
+ * mood: "listening" | "thinking" | "speaking" | "idle"
+ * look: {x, y} each -1..1, where the pupils point (null = drift on their own)
+ * t: clock in seconds
+ */
+export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", look = null, t = 0 } = {}) {
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, w, h);
+
+  // title at the top (up to two lines)
+  const fs = Math.max(18, Math.min(w * 0.045, h * 0.06, 44));
+  ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  ctx.fillStyle = WHITE;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  wrap(ctx, title, w - 48).slice(0, 2).forEach((line, i) => ctx.fillText(line, w / 2, 20 + i * fs * 1.25));
+
+  const r = Math.min(w * 0.14, h * 0.22);          // eye radius
+  const cy = h * 0.57;
+  const xs = [w / 2 - r * 1.5, w / 2 + r * 1.5];
+  const lid = blinkAmount(t);
+  const squint = mood === "speaking" ? 0.18 : 0;
+  const ry = Math.max(2, r * (1 - Math.max(lid, squint)));
+
+  // where the pupils look
+  let px, py;
+  if (look) {
+    px = look.x * r * 0.45; py = look.y * r * 0.3;
+  } else if (mood === "thinking") {
+    px = r * 0.35; py = -r * 0.45;
+  } else if (mood === "idle") {
+    px = Math.sin(t * 0.35) * r * 0.12; py = 0;
+  } else {
+    px = Math.sin(t * 0.9) * r * 0.22; py = Math.sin(t * 0.55 + 1) * r * 0.1;
+  }
+
+  for (const x of xs) {
+    ellipse(ctx, x, cy, r, ry, WHITE);
+    if (lid < 0.6) {
+      const pr = r * 0.48, oy = py * (ry / r);
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(x, cy, r, ry, 0, 0, Math.PI * 2); ctx.clip();   // pupils stay inside the eye
+      ellipse(ctx, x + px, cy + oy, pr, pr, PUPIL);
+      ellipse(ctx, x + px - pr * 0.2, cy + oy - pr * 0.35, pr * 0.25, pr * 0.25, WHITE);   // highlight
+      ctx.restore();
+    }
+  }
+  ellipse(ctx, w / 2, cy + r * 0.95, r * 0.14, r * 0.1, NOSE);
+
+  ctx.fillStyle = ACCENT;
+  ctx.textBaseline = "alphabetic";
+  if (mood === "thinking") {                      // "Thinking" with dots that light up one after another
+    const tf = Math.max(18, fs * 0.8);
+    ctx.font = `500 ${tf}px system-ui, sans-serif`;
+    ctx.textAlign = "left";
+    const word = "Thinking", ww = ctx.measureText(word).width, gap = tf * 0.65;
+    const x0 = (w - (ww + 8 + gap * 3)) / 2, y = h - 28;
+    ctx.fillText(word, x0, y);
+    const lit = Math.floor(t * 2.5) % 5;          // 0..4 dots, then a pause
+    for (let i = 0; i < 3; i++) {
+      if (lit > i) ellipse(ctx, x0 + ww + 12 + gap * i, y - tf * 0.18, tf * 0.12, tf * 0.12, ACCENT);
+    }
+  } else if (subtitle) {
+    ctx.font = `${Math.max(16, fs * 0.6)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    wrap(ctx, subtitle, w - 48).slice(0, 2).forEach((line, i, a) =>
+      ctx.fillText(line, w / 2, h - 24 - (a.length - 1 - i) * fs * 0.8));
+  }
+}
+
+function ellipse(ctx, x, y, rx, ry, fill) {
+  ctx.fillStyle = fill;
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+}
+
+function wrap(ctx, text, maxW) {
+  const lines = []; let line = "";
+  for (const word of String(text).split(/\s+/).filter(Boolean)) {
+    const test = line ? line + " " + word : word;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = word; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** The "set me up" screen: a QR code a manager scans with their phone (or opens as a link). qr = {n, dark(r, c)} or null. */
+export function drawPairScreen(ctx, w, h, { qr = null, code = "", title = "Set me up!" } = {}) {
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, w, h);
+  const fs = Math.max(20, Math.min(w * 0.05, h * 0.07, 48));
+  ctx.fillStyle = WHITE; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  ctx.fillText(title, w / 2, 20);
+
+  const box = Math.min(w * 0.7, h * 0.55), x0 = (w - box) / 2, y0 = h * 0.2;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(x0, y0, box, box);
+  if (qr) {
+    const quiet = 2, cell = box / (qr.n + quiet * 2);
+    ctx.fillStyle = "#000";
+    for (let r = 0; r < qr.n; r++) for (let c = 0; c < qr.n; c++)
+      if (qr.dark(r, c)) ctx.fillRect(x0 + (c + quiet) * cell, y0 + (r + quiet) * cell, Math.ceil(cell), Math.ceil(cell));
+  }
+  ctx.fillStyle = ACCENT; ctx.textBaseline = "alphabetic";
+  ctx.font = `${Math.max(16, fs * 0.55)}px system-ui, sans-serif`;
+  const label = code ? `Manager: scan with your phone   ${code.slice(0, 4)}-${code.slice(4)}` : "Connecting...";
+  ctx.fillText(label, w / 2, y0 + box + fs * 1.1);
+}

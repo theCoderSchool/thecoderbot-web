@@ -1,0 +1,34 @@
+:root { --bg: #0a1432; --ink: #f5faff; --accent: #a0dcff; --pip-w: 220px; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+
+#face { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* the student's self-view, like a video call tile */
+#pip { position: fixed; right: 16px; bottom: 16px; width: var(--pip-w); margin: 0;
+  border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  border: 2px solid rgba(160, 220, 255, .5); }
+#pip video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; transform: scaleX(-1); }
+#pip { position: fixed; }
+#outline { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 4 / 3; pointer-events: none; }
+#pip p { margin: 0; padding: 4px 8px; font-size: 11px; color: var(--accent); background: rgba(10, 20, 50, .85); text-align: center; }
+
+#start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; padding: 16px; text-align: center; background: var(--bg); }
+#start h1 { font-size: clamp(28px, 6vw, 56px); margin: 0; }
+#start p { margin: 0; max-width: 32rem; color: var(--accent); }
+#start button { font: inherit; font-size: 20px; padding: 14px 32px; border: 0; border-radius: 999px;
+  background: #ff965a; color: #1a1030; cursor: pointer; }
+#start button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#startError { color: #ffb4a8 !important; min-height: 1.4em; }
+
+#pairLink { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); color: var(--accent); font-size: 14px; }
+
+#debug { position: fixed; left: 8px; top: 8px; margin: 0; padding: 6px 8px; font: 12px/1.4 ui-monospace, monospace;
+  background: rgba(0, 0, 0, .55); color: #9f9; border-radius: 6px; pointer-events: none; }
+
+@media (max-width: 600px) { :root { --pip-w: 120px; } }
+
+[hidden] { display: none !important; }

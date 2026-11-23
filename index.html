@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>theCoderBot</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="face" aria-label="The bot's face"></canvas>
+
+  <div id="pip" hidden>
+    <video id="cam" playsinline muted></video>
+    <canvas id="outline"></canvas>
+    <p>Camera on &middot; nothing is recorded</p>
+  </div>
+
+  <div id="start">
+    <h1>theCoderBot</h1>
+    <p>Your browser will ask to use the camera. The video stays on this computer.</p>
+    <button id="go" type="button">Start the bot</button>
+    <p id="startError" role="alert"></p>
+  </div>
+
+  <a id="pairLink" href="#" target="_blank" rel="noopener" hidden>Open the setup page on this computer</a>
+
+  <pre id="debug" hidden></pre>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
