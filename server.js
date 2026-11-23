@@ -47,10 +47,22 @@ export class Server {
   /** {firstName, nextClass: {name, start_at}|null, classesChecked} for a scanned barcode, or null if Pike13 doesn't know it. */
   async lookup(barcode) {
     const [code, body] = await this.post("student.php", this.auth({ barcode }));
+    if (code === 401) { this.clear(); throw new NeedsPairing("unknown_device"); }      // the server forgot us
     if (code === 403 && ["needs_pairing", "needs_reauth", "revoked"].includes(body.error)) throw new NeedsPairing(body.error);
     if (code === 429) throw new ServerError("rate_limited");
     if (code !== 200 || !body.ok) throw new ServerError(`lookup failed: ${code} ${body.error}`);
     if (!body.found) return null;
     return { firstName: body.first_name, nextClass: body.next_class || null, classesChecked: !!body.classes_checked };
+  }
+
+  /** One question. `history` is [{role: "user"|"model", text}], newest last. Returns the reply text.
+   *  Errors: ServerError with .message = key_problem | quota | no_key | rate_limited | upstream | empty_reply | network. */
+  async chat({ text, history = [], name = "", nextClass = "", bot = "", tz = "", extra = "" }) {
+    const [code, body] = await this.post("chat.php", this.auth({ text, history: history.slice(-12), name, next_class: nextClass, bot, tz, extra }));
+    if (code === 401) { this.clear(); throw new NeedsPairing("unknown_device"); }      // the server forgot us
+    if (code === 403 && ["needs_pairing", "needs_reauth", "revoked"].includes(body.error)) throw new NeedsPairing(body.error);
+    if (code === 429) throw new ServerError("rate_limited");
+    if (code !== 200 || !body.ok) throw new ServerError(body.error || `HTTP ${code}`);
+    return body.reply;
   }
 }

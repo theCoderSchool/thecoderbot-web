@@ -17,6 +17,11 @@ export const CONFIG = {
   LOST_FACE_SECONDS: 8,       // after this long with no face, the bot goes back to idle
   DETECT_FPS: 15,             // face checks per second (lower this on a slow computer)
 
+  CHAT: true,                 // talk with students after the greeting (needs a Google key set on the setup page)
+  SPEECH_PAUSE_SECONDS: 1.3,  // how long the student must be quiet before the bot takes it as the end of the question
+  CHAT_IDLE_SECONDS: 60,      // end the chat after this long without the student saying anything
+  TYPE_ONLY: false,           // true = always use the text box, never the microphone
+
   QR_SCAN_FPS: 6,
   QR_REPEAT_SECONDS: 5,       // ignore the same QR code again for this long
 

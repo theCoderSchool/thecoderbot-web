@@ -15,21 +15,40 @@ export function blinkAmount(t) {
  * mood: "listening" | "thinking" | "speaking" | "idle"
  * look: {x, y} each -1..1, where the pupils point (null = drift on their own)
  * t: clock in seconds
+ * place: the location this bot is signed in to (shown under the title), or ""
  */
-export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", look = null, t = 0 } = {}) {
+export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", look = null, t = 0, place = "" } = {}) {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, w, h);
 
-  // title at the top (up to two lines)
-  const fs = Math.max(18, Math.min(w * 0.045, h * 0.06, 44));
-  ctx.font = `600 ${fs}px system-ui, sans-serif`;
-  ctx.fillStyle = WHITE;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  wrap(ctx, title, w - 48).slice(0, 2).forEach((line, i) => ctx.fillText(line, w / 2, 20 + i * fs * 1.25));
-
   const r = Math.min(w * 0.14, h * 0.22);          // eye radius
   const cy = h * 0.57;
+
+  // title at the top: as many lines as fit above the eyes, shrinking the text for a long answer
+  const base = Math.max(18, Math.min(w * 0.045, h * 0.06, 44));
+  const room = (cy - r) - 28;                        // height available above the eyes
+  let fs = base, lines = [], pf = 0;
+  for (; ; fs -= 2) {
+    ctx.font = `600 ${fs}px system-ui, sans-serif`;
+    lines = wrap(ctx, title, w - 48);
+    pf = place ? Math.max(12, fs * 0.45) : 0;
+    if (lines.length * fs * 1.25 + (place ? pf * 1.6 : 0) <= room || fs <= 14) break;
+  }
+  const fit = Math.max(1, Math.floor((room - (place ? pf * 1.6 : 0)) / (fs * 1.25)));
+  if (lines.length > fit) {                          // still too long at the smallest size: cut it with an ellipsis
+    lines = lines.slice(0, fit);
+    let last = lines[fit - 1];
+    while (last.length > 1 && ctx.measureText(last + "...").width > w - 48) last = last.slice(0, -1);
+    lines[fit - 1] = last.replace(/\s+$/, "") + "...";
+  }
+  ctx.fillStyle = WHITE; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  lines.forEach((line, i) => ctx.fillText(line, w / 2, 20 + i * fs * 1.25));
+  if (place) {                                       // which location this bot is signed in to, under the title
+    ctx.font = `500 ${pf}px system-ui, sans-serif`;
+    ctx.fillStyle = ACCENT;
+    ctx.fillText(`Location: ${place}`, w / 2, 20 + Math.max(1, lines.length) * fs * 1.25 + 2, w - 32);
+  }
+
   const xs = [w / 2 - r * 1.5, w / 2 + r * 1.5];
   const lid = blinkAmount(t);
   const squint = mood === "speaking" ? 0.18 : 0;
@@ -63,7 +82,7 @@ export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", 
   ctx.fillStyle = ACCENT;
   ctx.textBaseline = "alphabetic";
   if (mood === "thinking") {                      // "Thinking" with dots that light up one after another
-    const tf = Math.max(18, fs * 0.8);
+    const tf = Math.max(18, base * 0.8);
     ctx.font = `500 ${tf}px system-ui, sans-serif`;
     ctx.textAlign = "left";
     const word = "Thinking", ww = ctx.measureText(word).width, gap = tf * 0.65;
@@ -74,10 +93,10 @@ export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", 
       if (lit > i) ellipse(ctx, x0 + ww + 12 + gap * i, y - tf * 0.18, tf * 0.12, tf * 0.12, ACCENT);
     }
   } else if (subtitle) {
-    ctx.font = `${Math.max(16, fs * 0.6)}px system-ui, sans-serif`;
+    ctx.font = `${Math.max(16, base * 0.6)}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     wrap(ctx, subtitle, w - 48).slice(0, 2).forEach((line, i, a) =>
-      ctx.fillText(line, w / 2, h - 24 - (a.length - 1 - i) * fs * 0.8));
+      ctx.fillText(line, w / 2, h - 24 - (a.length - 1 - i) * base * 0.8));
   }
 }
 

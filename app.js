@@ -4,7 +4,8 @@ import { CONFIG } from "./config.js";
 import { drawFace, drawPairScreen } from "./eyes.js";
 import { startCamera, loadFaceDetector, findFace, FaceConfirm, makeQrScanner, makeQr, parseGuid } from "./vision.js";
 import { Server, ServerError, NeedsPairing } from "./server.js";
-import { formatClass, say } from "./speech.js";
+import { formatClass, say, stopSpeaking } from "./speech.js";
+import { makeInput } from "./chat.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("face"), ctx = canvas.getContext("2d"), video = $("cam");
@@ -16,11 +17,13 @@ if (debug) $("debug").hidden = false;
 const SERVER_URL = params.get("server") ?? CONFIG.SERVER_URL;
 const server = SERVER_URL ? new Server(SERVER_URL) : null;     // no server address: camera and eyes only
 const MESSAGE_SECONDS = 10;
+const BUILD = "2026-11-22 mic-restart";                     // shown in the debug box, so you can tell which version is running
 
 // What the bot is doing:
 //   connecting  asking the server who we are        pairing   showing the setup QR for a manager
 //   idle        nobody there                        greeting  a face is there, waiting for a QR code
 //   thinking    looking a student up                shown     saying hello / an error for a few seconds
+//   chat        talking with a student (mood: listening | thinking | speaking)
 const bot = {
   state: server ? "connecting" : "idle",
   look: { x: 0, y: 0 },        // smoothed pupil direction
@@ -28,11 +31,13 @@ const bot = {
   followCx: null,              // x (camera pixels) of the face we're following now, null if nobody
   lastFaceAt: -Infinity,
   msg: null, msgAt: 0,         // what `shown` says
+  chat: null, mood: "listening", caption: "",   // the conversation in progress, and what the face is doing / showing
   paired: null,                // the last 'paired' poll from the server
   pair: null, qrUrl: null, qrMatrix: null,
   offline: false, busy: false,
   qr: null, faceBox: null,     // the last QR outline / face box, for the self-view
   faces: 0, detectMs: 0,
+  heard: "", chatResult: "",   // for ?debug=1: what the microphone heard, and how the server answered
 };
 window.theCoderBot = bot;      // handy for debugging in the browser console
 
@@ -71,14 +76,17 @@ function frame() {
       greeting:   { title: hello, subtitle: qrHint, mood: "listening" },
       thinking:   { title: "One moment...", subtitle: "", mood: "thinking" },
       shown:      bot.msg,
+      chat:       { title: bot.caption || (bot.chat ? `Hi ${bot.chat.name}!` : hello), subtitle: bot.mood === "listening" ? "Listening..." : "", mood: bot.mood },
     }[bot.state] || { title: hello, subtitle: "", mood: "idle" };
-    drawFace(ctx, W, H, { ...text, look: bot.target || bot.state !== "idle" ? bot.look : null, t });
+    const place = bot.paired ? bot.paired.location_name || bot.paired.location || "" : "";
+    drawFace(ctx, W, H, { ...text, place, look: bot.target || bot.state !== "idle" ? bot.look : null, t });
   }
   drawOutline(t);
 
   $("pairLink").hidden = bot.state !== "pairing" || !bot.pair;
+  $("typeform").hidden = !(bot.state === "chat" && !input.usingMic);           // the text box, when there is no microphone
   if (debug) $("debug").textContent =
-    `state ${bot.state}${bot.offline ? " (offline)" : ""}  ${bot.paired?.location_name || ""}\nfaces ${bot.faces}  detect ${bot.detectMs.toFixed(1)} ms\nlook ${bot.look.x.toFixed(2)}, ${bot.look.y.toFixed(2)}\nserver ${SERVER_URL || "(none)"}`;
+    `build ${BUILD}  state ${bot.state}${bot.offline ? " (offline)" : ""}  ${bot.paired?.location_name || ""}\nheard: ${bot.heard}\nserver: ${bot.chatResult}\nfaces ${bot.faces}  detect ${bot.detectMs.toFixed(1)} ms\nlook ${bot.look.x.toFixed(2)}, ${bot.look.y.toFixed(2)}\nserver ${SERVER_URL || "(none)"}`;
   requestAnimationFrame(frame);
 }
 
@@ -151,16 +159,20 @@ async function qrLoop(scan) {
 // A student held up a card. Returns true if we acted on it (so it isn't repeated for a few seconds).
 async function onQr(text, guid) {
   if (!server) { show({ title: "Got your QR code!", subtitle: text.slice(0, 60), mood: "speaking" }); return true; }
-  if (bot.busy || bot.state === "pairing" || bot.state === "connecting") return false;
+  if (bot.busy || bot.state === "pairing" || bot.state === "connecting") return false;     // a new card during a chat starts a new chat
   if (!guid) { show({ title: "Hmm, that's not a Coder School card", subtitle: "Try your member QR code", mood: "idle" }); return true; }
   bot.busy = true; bot.state = "thinking";
   try {
     const s = await server.lookup(guid);
-    if (!s) return show({ title: "I don't know that card", subtitle: "Ask a Code Coach to help", mood: "idle" }), true;
+    if (!s) {   // the card may simply belong to a different location than the one this bot is set up for
+      const place = bot.paired?.location_name || bot.paired?.location;
+      return show({ title: "I don't know that card", subtitle: place ? `I'm set up for ${place}. Is this card from there?` : "Ask a Code Coach to help", mood: "idle" }), true;
+    }
     const next = s.nextClass ? `Your next class is ${formatClass(s.nextClass.name, s.nextClass.start_at, CONFIG.TIMEZONE)}.`
       : s.classesChecked ? "You don't have any classes booked right now." : "";
-    show({ title: `Hi ${s.firstName}!`, subtitle: next, mood: "speaking" });
-    say(`Hi ${s.firstName}! ${next}`);
+    const greeting = `Hi ${s.firstName}! ${next}`.trim();
+    if (CONFIG.CHAT && bot.paired?.has_key) startChat(s.firstName, next, greeting);
+    else { show({ title: `Hi ${s.firstName}!`, subtitle: next, mood: "speaking" }); say(greeting); }   // no Google key set: greeting only
   } catch (e) {
     if (e instanceof NeedsPairing) { bot.state = "connecting"; wake(); }           // the connection loop takes over
     else show({ title: e.message === "rate_limited" ? "Whoa, one at a time!" : "I can't look that up right now",
@@ -168,18 +180,82 @@ async function onQr(text, guid) {
   } finally { bot.busy = false; }
   return true;
 }
+// ---- chatting ---------------------------------------------------------------------------------------
+const input = makeInput({ form: $("typeform"), box: $("typebox"), forceTyping: CONFIG.TYPE_ONLY || params.has("type"), pauseSeconds: CONFIG.SPEECH_PAUSE_SECONDS, debug });
+const timeZone = () => CONFIG.TIMEZONE || Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// Facts about this location, from local_info.txt (lines starting with # are notes)
+let localInfo = "";
+fetch("local_info.txt").then((r) => (r.ok ? r.text() : "")).then((t) => {
+  localInfo = t.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n").trim().slice(0, 2000);
+}).catch(() => {});
+
+// a short pause after the bot stops talking, so the microphone never catches the end of its own voice
+const quiet = () => new Promise((r) => setTimeout(r, 600));
+
+function startChat(name, nextSentence, greeting) {
+  input.cancel(); stopSpeaking();
+  const chat = bot.chat = { name, nextSentence, history: [], lastHeard: performance.now() / 1000 };
+  (async () => {
+    bot.state = "chat"; bot.mood = "speaking"; bot.caption = `Hi ${name}!`;
+    await say(greeting);
+    await quiet();
+    chat.lastHeard = performance.now() / 1000;
+    while (bot.chat === chat) {
+      bot.state = "chat"; bot.mood = "listening"; bot.caption = "";
+      if (!input.usingMic) $("typebox").focus();
+      const said = await input.next(8000, (words) => { bot.caption = words; bot.heard = words; });   // show what is heard as they talk
+      if (bot.chat !== chat) return;                                   // a new student took over
+      if (!said) {
+        if (performance.now() / 1000 - chat.lastHeard > CONFIG.CHAT_IDLE_SECONDS) break;
+        continue;
+      }
+      bot.caption = said; bot.mood = "thinking"; bot.heard = said; bot.chatResult = "asking...";
+      let reply, end = false;
+      try {
+        reply = await server.chat({ text: said, history: chat.history, name: chat.name, nextClass: chat.nextSentence,
+          bot: CONFIG.BOT_NAME, tz: timeZone(), extra: localInfo });
+        chat.history.push({ role: "user", text: said }, { role: "model", text: reply });
+        bot.chatResult = `ok: "${reply.slice(0, 50)}"`;
+      } catch (e) { bot.chatResult = `error: ${e.message}`; ({ line: reply, end } = problemLine(e)); }
+      console.log("[chat] heard:", said, "->", bot.chatResult);
+      if (bot.chat !== chat) return;
+      bot.mood = "speaking"; bot.caption = reply;
+      await say(reply);
+      await quiet();
+      chat.lastHeard = performance.now() / 1000;                       // the student's quiet time starts when the bot stops
+      if (end) break;
+    }
+    if (bot.chat === chat) { bot.chat = null; input.cancel(); bot.caption = ""; bot.state = calm(); }
+  })();
+}
+
+// What the bot says when it can't answer, and whether the chat is over
+function problemLine(e) {
+  if (e instanceof NeedsPairing) { bot.state = "connecting"; bot.chat = null; wake(); return { line: "I need to be set up again.", end: true }; }
+  switch (e.message) {
+    case "key_problem": case "quota": case "no_key": return { line: "I can't chat right now. Ask a Code Coach!", end: true };
+    case "rate_limited": return { line: "Whoa, slow down a little!", end: false };
+    case "network": return { line: "I can't reach the internet right now.", end: false };
+    default: return { line: "Hmm, I'm not sure. Ask a Code Coach!", end: false };
+  }
+}
+
 bot.scanText = (text) => onQr(text, parseGuid(text));     // for trying it without a camera: theCoderBot.scanText("<uuid>")
 
 // ---- the school's server: register, wait for a manager to pair us, keep checking ------------------
 let wake = () => {};
+let resetGen = 0;                                          // bumped by "Set up again"
 const sleep = (ms) => new Promise((r) => { const id = setTimeout(r, ms); wake = () => { clearTimeout(id); r(); }; });
 
 async function connectionLoop() {
   const link = $("pairLink");
   for (;;) {
     try {
+      const gen = resetGen;
       await server.ensureRegistered();
       const r = await server.poll();
+      if (gen !== resetGen) continue;                                                // set up again meanwhile: this answer is stale
       bot.offline = false;
       if (r.status === "paired") {
         bot.paired = r; bot.pair = null;
@@ -200,6 +276,48 @@ async function connectionLoop() {
     }
   }
 }
+
+// ---- settings: where this bot is set up, and a way to set it up again -------------------------------
+const dlg = $("settings");
+function openSettings() {
+  const where = bot.paired?.location_name || bot.paired?.location;
+  $("setStatus").textContent = !server ? "Running without a school server (camera and eyes only)."
+    : where ? `Set up for ${where}.` : "Not set up yet: a manager needs to scan the setup code.";
+  const loc = bot.paired?.location;
+  $("setManage").href = server ? `${SERVER_URL.replace(/\/+$/, "")}/setup.php${loc ? "?loc=" + encodeURIComponent(loc) : ""}` : "#";
+  $("setManage").hidden = !server; $("setReset").hidden = !server;
+  dlg.showModal();
+}
+$("startSettings").addEventListener("click", openSettings);
+// On the start page, say what this bot is set up for (only if it has registered before; a page view never registers)
+if (server?.dev.id) server.poll().then((r) => {
+  if (r.status === "paired") { bot.paired = r; $("startStatus").textContent = `Set up for ${r.location_name || r.location}`; }
+  else $("startStatus").textContent = "Not set up yet";
+}).catch(() => {});
+$("setClose").addEventListener("click", () => dlg.close());
+// "Set up again": forget this bot's setup, get a fresh pairing code and open the manager's setup page with it.
+$("setReset").addEventListener("click", async () => {
+  if (!confirm("Set this bot up again? It will forget its current setup on this computer, and a manager will need to pair it again.")) return;
+  const tab = window.open("", "_blank");                   // opened now, inside the click, so the browser doesn't block it
+  resetGen++;                                              // ignore any answer still on its way for the old setup
+  server.clear();                                          // a fresh identity; a manager can remove the old one on the setup page
+  input.cancel(); stopSpeaking();
+  Object.assign(bot, { paired: null, pair: null, qrUrl: null, qrMatrix: null, chat: null, caption: "", state: "connecting" });
+  $("startStatus").textContent = "";
+  dlg.close();
+  try {
+    await server.ensureRegistered();
+    const r = await server.poll();
+    if (!r.pair_url) throw new ServerError("no pairing link");
+    if (tab) tab.location.href = r.pair_url;
+    else $("startStatus").textContent = "Click Start: the setup code will show on screen.";      // the browser blocked the new tab
+    $("startStatus").textContent ||= "Setup page opened in a new tab.";
+  } catch (e) {
+    tab?.close();
+    $("startStatus").textContent = "Couldn't reach the server. Check the internet and try again.";
+  }
+  wake();                                                  // the connection loop (if running) carries on from the new identity
+});
 
 // ---- start ----------------------------------------------------------------------------------------
 // The browser only lets a page use the camera (and speak) after a click.

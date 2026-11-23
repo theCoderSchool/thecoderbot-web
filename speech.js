@@ -32,11 +32,18 @@ export function formatWhen(iso, now = new Date(), tz = "") {
 
 export function formatClass(name, iso, tz = "") { return `${spokenName(name)} ${formatWhen(iso, new Date(), tz)}`; }
 
-/** Say it with the browser's own voice. */
+/** Say it with the browser's own voice. Resolves when it has finished (or can't speak). */
 export function say(text) {
-  if (!("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "en-US"; u.rate = 1.0; u.pitch = 1.1;
-  speechSynthesis.speak(u);
+  return new Promise((done) => {
+    if (!("speechSynthesis" in window) || !text) return done();
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = 1.0; u.pitch = 1.1;
+    // a long answer should not hang the bot if the browser never fires `end`
+    const guard = setTimeout(done, 5000 + text.length * 90);
+    u.onend = u.onerror = () => { clearTimeout(guard); done(); };
+    speechSynthesis.speak(u);
+  });
 }
+
+export function stopSpeaking() { if ("speechSynthesis" in window) speechSynthesis.cancel(); }

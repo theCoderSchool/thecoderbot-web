@@ -1,0 +1,9 @@
+# Facts about YOUR location that the bot can tell students and parents.
+# Lines starting with # are notes and are not sent. Delete the examples and write your own.
+# Keep it short and true: the bot will state whatever is here. Do not put passwords, keys or anything private here:
+# this file is sent to the school's server with each question.
+#
+# Example:
+# We are open Monday to Friday 3pm to 7pm and Saturday 10am to 2pm.
+# Summer camps start June 15. Ask the front desk to sign up.
+# Our address is 123 Main Street. Parking is behind the building.

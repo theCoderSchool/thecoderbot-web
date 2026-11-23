@@ -20,9 +20,26 @@
     <p>Your browser will ask to use the camera. The video stays on this computer.</p>
     <button id="go" type="button">Start the bot</button>
     <p id="startError" role="alert"></p>
+    <p id="startStatus"></p>
+    <button id="startSettings" class="link" type="button">Settings: manage or set up again</button>
   </div>
 
+  <dialog id="settings">
+    <h2>Bot settings</h2>
+    <p id="setStatus"></p>
+    <p><a id="setManage" href="#" target="_blank" rel="noopener">Manage this bot (manager login)</a><br>
+      <span class="small">Disconnect it, change the Google key, or switch location.</span></p>
+    <p><button id="setReset" type="button">Set up again on this computer</button><br>
+      <span class="small">Forgets this setup here. A manager then pairs it again, for example to choose a different location.</span></p>
+    <p><button id="setClose" type="button">Close</button></p>
+  </dialog>
+
+
   <a id="pairLink" href="#" target="_blank" rel="noopener" hidden>Open the setup page on this computer</a>
+
+  <form id="typeform" hidden>
+    <input id="typebox" type="text" autocomplete="off" placeholder="Type to talk to me, then press Enter" aria-label="Type your question">
+  </form>
 
   <pre id="debug" hidden></pre>
 

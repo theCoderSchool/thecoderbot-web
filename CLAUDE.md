@@ -10,10 +10,14 @@ Add `?debug=1` for the on-screen debug box. `window.theCoderBot` in the browser 
 
 ## Files
 - `config.js`: settings (bot name, thresholds). Start here for small changes.
-- `app.js`: the state machine (`idle` -> `greeting` -> `scanned`), the render loop, the face and QR loops.
+- `app.js`: the state machine (`connecting`, `pairing`, `idle`, `greeting`, `thinking`, `shown`, `chat`), the render loop, the face and QR loops.
 - `eyes.js`: `drawFace(ctx, w, h, {title, subtitle, mood, look, t})` draws everything on the canvas.
   Moods: `idle`, `listening`, `thinking`, `speaking`. `look` is `{x, y}` in -1..1.
-- `vision.js`: camera, MediaPipe face detector, `FaceConfirm`, QR scanner.
+- `vision.js`: camera, MediaPipe face detector, `FaceConfirm`, QR scanner, QR generator for the setup screen.
+- `server.js`: the school's server: `register`, `poll` (pairing), `lookup` (student), `chat`.
+- `chat.js`: listening (browser speech recognition, or the text box). `speech.js`: speaking, and how times/class names are said.
+- `local_info.txt`: facts about this location, sent to the server as extra context for the bot.
+- `tests/`: `node tests/speech.test.mjs`, `node tests/chat_input.test.mjs`; `tests/mock_server.mjs` (pretend server); `tests/server_client.test.mjs` (needs the real server's test stack).
 - `index.html`, `style.css`: the page.
 
 ## Rules
@@ -27,7 +31,10 @@ Add `?debug=1` for the on-screen debug box. `window.theCoderBot` in the browser 
   falls back to jsQR.
 - The `hidden` attribute is forced to `display: none` in `style.css`; keep that rule.
 
-## Server (not built into the page yet)
-`SERVER_URL` in `config.js` is the school's server. It has `register.php`, `poll.php` (pairing), `student.php`
-(QR code to first name and next class). Same API as the Raspberry Pi bot (see the thecoderbot-pi `docs/SERVER.md`).
-Browser pages on other origins also need CORS headers from the server.
+## Server
+`SERVER_URL` in `config.js` (or `?server=` in the address) is the school's server: `register.php`, `poll.php`
+(pairing), `student.php` (QR code to first name and next class), `chat.php` (a question to Gemini). Same API as
+the Raspberry Pi bot plus `chat.php`; see the thecoderbot-pi `docs/SERVER.md`. A browser bot registers as
+`kind=web`, so the server never sends it the Google key: the server asks Gemini itself. The system prompt
+(the bot's personality and safety rules) lives on the server in `lib/bot_prompt.txt`. This page only adds
+`local_info.txt`. Don't try to move the prompt or the key into the browser.
