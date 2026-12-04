@@ -24,6 +24,19 @@
     <button id="startSettings" class="link" type="button" hidden>Settings</button>
   </div>
 
+  <div id="qrHint" hidden>
+    <span>Hold your QR code up to the camera</span>
+    <button id="qrHelp" type="button" aria-label="What is this QR code?">?</button>
+  </div>
+
+  <dialog id="qrInfo">
+    <h2>Your QR code</h2>
+    <p>This is the <b>student's QR code</b>, the same one used to check in at the front desk.</p>
+    <p>Hold it up to the camera and I'll scan it. Then I know your name and your next class. I'll say hello, and you can talk to me and ask me questions.</p>
+    <p class="small">The camera video stays on this computer. Only the code is looked up.</p>
+    <p><button id="qrClose" type="button">Got it</button></p>
+  </dialog>
+
   <dialog id="settings">
     <h2>Bot settings</h2>
     <p id="setStatus"></p>

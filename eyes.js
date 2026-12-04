@@ -17,8 +17,9 @@ export function blinkAmount(t) {
  * t: clock in seconds
  * place: the location this bot is signed in to (shown under the title), or ""
  * hint: small line under the title (e.g. how to make the eyes move), or ""
+ * levels: recent microphone loudness, 0..1 each, drawn as bars under the eyes while listening (or null)
  */
-export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", look = null, t = 0, place = "", hint = "" } = {}) {
+export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", look = null, t = 0, place = "", hint = "", levels = null } = {}) {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, w, h);
 
@@ -85,6 +86,21 @@ export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", 
   }
   ellipse(ctx, w / 2, cy + r * 0.95, r * 0.14, r * 0.1, NOSE);
 
+  if (levels) {                                   // the microphone: a row of bars, newest on the right, so you can see you're heard
+    const top = cy + r * 1.2, bottom = h - 24 - Math.max(16, base * 0.6) * 1.8;
+    const maxH = Math.min(bottom - top, h * 0.12), mid = (top + bottom) / 2;
+    if (maxH > 10) {
+      const n = levels.length, slot = Math.min(w * 0.014, 18), bw = slot * 0.6, x0 = w / 2 - (n * slot) / 2;
+      ctx.fillStyle = ACCENT;
+      levels.forEach((v, i) => {
+        const bh = Math.max(4, v * maxH);
+        ctx.globalAlpha = 0.35 + 0.65 * (i / n);  // older bars fade
+        ctx.beginPath(); ctx.roundRect(x0 + i * slot, mid - bh / 2, bw, bh, bw / 2); ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+  }
+
   ctx.fillStyle = ACCENT;
   ctx.textBaseline = "alphabetic";
   if (mood === "thinking") {                      // "Thinking" with dots that light up one after another
@@ -101,7 +117,9 @@ export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", 
   } else if (subtitle) {
     ctx.font = `${Math.max(16, base * 0.6)}px system-ui, sans-serif`;
     ctx.textAlign = "center";
-    wrap(ctx, subtitle, w - 48).slice(0, 2).forEach((line, i, a) =>
+    // keep clear of the self-view tile in the bottom right (it is 220px wide, 120px on a small screen); "\n" starts a new line
+    const pip = w <= 600 ? 120 : 220, maxW = Math.max(240, w - 2 * (pip + 32));
+    subtitle.split("\n").flatMap((part) => wrap(ctx, part, maxW)).slice(0, 3).forEach((line, i, a) =>
       ctx.fillText(line, w / 2, h - 24 - (a.length - 1 - i) * base * 0.8));
   }
 }

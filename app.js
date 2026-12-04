@@ -2,6 +2,7 @@
 // (pairing + student lookup). Voice chat with Gemini comes next.
 import { CONFIG } from "./config.js";
 import { drawFace, drawPairScreen, pairLayout } from "./eyes.js";
+import { makeMeter } from "./meter.js";
 import { startCamera, loadFaceDetector, findFace, FaceConfirm, makeQrScanner, makeQr, parseGuid } from "./vision.js";
 import { Server, NeedsPairing } from "./server.js";
 import { formatClass, say, stopSpeaking } from "./speech.js";
@@ -69,11 +70,11 @@ function frame() {
   if (bot.state === "pairing") {
     drawPairScreen(ctx, W, H, { qr: bot.qrMatrix });
   } else {
-    const hello = `Hi, I'm ${CONFIG.BOT_NAME}`, qrHint = "Hold your QR code up to the camera";
+    const hello = `Hi, I'm ${CONFIG.BOT_NAME}`;
     const text = bot.offline ? { title: "No connection", subtitle: "Check the internet", mood: "idle" } : {
       connecting: { title: hello, subtitle: "Connecting...", mood: "idle" },
-      idle:       { title: hello, subtitle: qrHint, mood: "idle" },
-      greeting:   { title: hello, subtitle: qrHint, mood: "listening" },
+      idle:       { title: hello, subtitle: "", mood: "idle" },          // the QR line is the HTML #qrHint, so it can have a ? button
+      greeting:   { title: hello, subtitle: "", mood: "listening" },
       thinking:   { title: "One moment...", subtitle: "", mood: "thinking" },
       shown:      bot.msg,
       chat:       { title: bot.caption || (bot.chat ? `Hi ${bot.chat.name}!` : hello), subtitle: bot.mood === "listening" ? "Listening..." : "", mood: bot.mood },
@@ -81,10 +82,21 @@ function frame() {
     const place = bot.paired ? bot.paired.location_name || bot.paired.location || "" : "";
     const hint = (bot.state === "idle" || bot.state === "greeting") && !bot.offline
       ? (bot.noCamera ? "Move your mouse and watch my eyes follow it" : "Step in front of the camera and move around: my eyes follow you") : "";
-    drawFace(ctx, W, H, { ...text, place, hint, look: bot.target || bot.state !== "idle" ? bot.look : null, t });
+    const listening = bot.state === "chat" && bot.mood === "listening" && input.usingMic;
+    if (listening) meter.sample(t);
+    const levels = listening && meter.on ? meter.levels : null;
+    if (listening && !bot.caption) {            // say what the bot is doing, and notice if the microphone hears nothing
+      if (bot.listenSince == null) bot.listenSince = t;
+      text.subtitle = t - bot.listenSince > 4 && meter.on && meter.quietFor(t) > 4 ? "I can't hear anything. Is your microphone on?" : "Listening... go ahead and talk";
+    } else bot.listenSince = null;
+    drawFace(ctx, W, H, { ...text, place, hint, levels, look: bot.target || bot.state !== "idle" ? bot.look : null, t });
   }
   drawOutline(t);
 
+  if (bot.state !== "chat" && meter.on) meter.stop();                  // the microphone is only on during a chat
+  const qh = $("qrHint");
+  qh.hidden = !((bot.state === "idle" || bot.state === "greeting") && !bot.offline);
+  if (!qh.hidden) qh.style.fontSize = `${Math.max(16, Math.min(W * 0.045, H * 0.06, 44) * 0.6)}px`;
   const pl = $("pairLink");
   pl.hidden = bot.state !== "pairing" || !bot.pair || !bot.qrMatrix;
   if (!pl.hidden) { const L = pairLayout(W, H); pl.style.top = `${L.linkTop}px`; pl.style.fontSize = `${L.text}px`; }
@@ -175,8 +187,12 @@ async function onQr(text, guid) {
     const next = s.nextClass ? `Your next class is ${formatClass(s.nextClass.name, s.nextClass.start_at, CONFIG.TIMEZONE)}.`
       : s.classesChecked ? "You don't have any classes booked right now." : "";
     const greeting = `Hi ${s.firstName}! ${next}`.trim();
+    try { const r = await server.poll(); if (r.status === "paired") bot.paired = r; } catch { /* keep what we knew */ }   // the Google key may have been added since the last check-in
     if (CONFIG.CHAT && bot.paired?.has_key) startChat(s.firstName, next, greeting);
-    else { show({ title: `Hi ${s.firstName}!`, subtitle: next, mood: "speaking" }); say(greeting); }   // no Google key set: greeting only
+    else {                                                                                                 // no Google key set: greeting only
+      const note = CONFIG.CHAT ? "I can't chat yet: no Google key is set." : "";
+      show({ title: `Hi ${s.firstName}!`, subtitle: [next, note].filter(Boolean).join("\n"), mood: "speaking" }); say(greeting);
+    }
   } catch (e) {
     if (e instanceof NeedsPairing) { bot.state = "connecting"; wake(); }           // the connection loop takes over
     else show({ title: e.message === "rate_limited" ? "Whoa, one at a time!" : "I can't look that up right now",
@@ -185,6 +201,7 @@ async function onQr(text, guid) {
   return true;
 }
 // ---- chatting ---------------------------------------------------------------------------------------
+const meter = makeMeter();
 const input = makeInput({ form: $("typeform"), box: $("typebox"), forceTyping: CONFIG.TYPE_ONLY || params.has("type"), pauseSeconds: CONFIG.SPEECH_PAUSE_SECONDS, debug });
 const timeZone = () => CONFIG.TIMEZONE || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -200,6 +217,7 @@ const quiet = () => new Promise((r) => setTimeout(r, 600));
 function startChat(name, nextSentence, greeting) {
   input.cancel(); stopSpeaking();
   const chat = bot.chat = { name, nextSentence, history: [], lastHeard: performance.now() / 1000 };
+  if (input.usingMic) meter.start();                                   // the level bars: asks for the microphone the first time
   (async () => {
     bot.state = "chat"; bot.mood = "speaking"; bot.caption = `Hi ${name}!`;
     await say(greeting);
@@ -320,6 +338,8 @@ else if (server) server.poll().then((r) => {
 }).catch(() => renderStart("unknown"));
 else renderStart("unknown");
 $("setClose").addEventListener("click", () => dlg.close());
+$("qrHelp").addEventListener("click", () => $("qrInfo").showModal());
+$("qrClose").addEventListener("click", () => $("qrInfo").close());
 // ---- start ----------------------------------------------------------------------------------------
 // The browser only lets a page use the camera (and speak) after a click.
 $("go").addEventListener("click", async () => {
