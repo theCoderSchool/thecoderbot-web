@@ -16,7 +16,7 @@ http.createServer((req, res) => {
     const tomorrow = new Date(Date.now() + 26 * 3600e3).toISOString();
     if (route === "register.php") return send(res, 200, { ok: true, device_id: "mock0000mock0000", kind: "web", status: "unpaired", pair_code: "MOCK1234", pair_url: "http://localhost/mock" });
     if (route === "poll.php") return send(res, 200, process.env.UNPAIRED ? { ok: true, status: "unpaired", pair_code: "MOCK1234", pair_url: "https://example.com/pair?code=MOCK1234" }
-      : { ok: true, status: "paired", kind: "web", has_key: !process.env.NOKEY, location: "mock", location_name: "Mockville, CA" });
+      : { ok: true, status: "paired", kind: "web", has_key: !process.env.NOKEY, location: "mock", location_name: "Mockville, CA", staff: "Pat Manager", bot_name: "Front desk", paired_on: "2026-12-04T15:00:00+00:00" });
     if (route === "student.php") return send(res, 200, { ok: true, found: true, first_name: "Ada", classes_checked: true, next_class: { name: "Python 1:1", start_at: tomorrow } });
     if (route === "chat.php") {
       if (/error/i.test(inp.text)) return send(res, 503, { ok: false, error: "key_problem" });

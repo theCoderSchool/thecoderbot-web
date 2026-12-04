@@ -29,10 +29,9 @@ No camera? The eyes follow your mouse instead.
 
 The Google key stays on the school's server. The browser never sees it.
 
-**Setting up again** (for example to pair it to a different location): on the start page click **Settings**.
-*Manage this bot* opens the manager's page (Pike13 login): disconnect it, change the Google key or switch
-location. *Set up again on this computer* makes the bot forget its setup here and opens the setup page in a new tab
-with a fresh code, so a manager can pair it afresh.
+**Managing a bot** (disconnect it, change the Google key, switch location): on the start page click **Settings**. It says who set
+the bot up, when, and for which location, with one link to the manager's page (Pike13 login). Disconnecting a bot there makes it
+show the setup code again, so a manager can pair it afresh.
 
 ## Tell the bot about your location
 Edit `local_info.txt`: your hours, camps, address. The bot can state anything written there. Keep it short and

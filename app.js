@@ -1,9 +1,9 @@
 // theCoderBot (browser version): camera, face-following eyes, QR check-in, and the school's server
 // (pairing + student lookup). Voice chat with Gemini comes next.
 import { CONFIG } from "./config.js";
-import { drawFace, drawPairScreen } from "./eyes.js";
+import { drawFace, drawPairScreen, pairLayout } from "./eyes.js";
 import { startCamera, loadFaceDetector, findFace, FaceConfirm, makeQrScanner, makeQr, parseGuid } from "./vision.js";
-import { Server, ServerError, NeedsPairing } from "./server.js";
+import { Server, NeedsPairing } from "./server.js";
 import { formatClass, say, stopSpeaking } from "./speech.js";
 import { makeInput } from "./chat.js";
 
@@ -67,9 +67,9 @@ function frame() {
 
   const W = innerWidth, H = innerHeight;
   if (bot.state === "pairing") {
-    drawPairScreen(ctx, W, H, { qr: bot.qrMatrix, code: bot.pair?.code || "" });
+    drawPairScreen(ctx, W, H, { qr: bot.qrMatrix });
   } else {
-    const hello = `Hi! I'm ${CONFIG.BOT_NAME}`, qrHint = "Hold your QR code up to the camera";
+    const hello = `Hi, I'm ${CONFIG.BOT_NAME}`, qrHint = "Hold your QR code up to the camera";
     const text = bot.offline ? { title: "No connection", subtitle: "Check the internet", mood: "idle" } : {
       connecting: { title: hello, subtitle: "Connecting...", mood: "idle" },
       idle:       { title: hello, subtitle: qrHint, mood: "idle" },
@@ -79,11 +79,15 @@ function frame() {
       chat:       { title: bot.caption || (bot.chat ? `Hi ${bot.chat.name}!` : hello), subtitle: bot.mood === "listening" ? "Listening..." : "", mood: bot.mood },
     }[bot.state] || { title: hello, subtitle: "", mood: "idle" };
     const place = bot.paired ? bot.paired.location_name || bot.paired.location || "" : "";
-    drawFace(ctx, W, H, { ...text, place, look: bot.target || bot.state !== "idle" ? bot.look : null, t });
+    const hint = (bot.state === "idle" || bot.state === "greeting") && !bot.offline
+      ? (bot.noCamera ? "Move your mouse and watch my eyes follow it" : "Step in front of the camera and move around: my eyes follow you") : "";
+    drawFace(ctx, W, H, { ...text, place, hint, look: bot.target || bot.state !== "idle" ? bot.look : null, t });
   }
   drawOutline(t);
 
-  $("pairLink").hidden = bot.state !== "pairing" || !bot.pair;
+  const pl = $("pairLink");
+  pl.hidden = bot.state !== "pairing" || !bot.pair || !bot.qrMatrix;
+  if (!pl.hidden) { const L = pairLayout(W, H); pl.style.top = `${L.linkTop}px`; pl.style.fontSize = `${L.text}px`; }
   $("typeform").hidden = !(bot.state === "chat" && !input.usingMic);           // the text box, when there is no microphone
   if (debug) $("debug").textContent =
     `build ${BUILD}  state ${bot.state}${bot.offline ? " (offline)" : ""}  ${bot.paired?.location_name || ""}\nheard: ${bot.heard}\nserver: ${bot.chatResult}\nfaces ${bot.faces}  detect ${bot.detectMs.toFixed(1)} ms\nlook ${bot.look.x.toFixed(2)}, ${bot.look.y.toFixed(2)}\nserver ${SERVER_URL || "(none)"}`;
@@ -245,17 +249,14 @@ bot.scanText = (text) => onQr(text, parseGuid(text));     // for trying it witho
 
 // ---- the school's server: register, wait for a manager to pair us, keep checking ------------------
 let wake = () => {};
-let resetGen = 0;                                          // bumped by "Set up again"
 const sleep = (ms) => new Promise((r) => { const id = setTimeout(r, ms); wake = () => { clearTimeout(id); r(); }; });
 
 async function connectionLoop() {
   const link = $("pairLink");
   for (;;) {
     try {
-      const gen = resetGen;
       await server.ensureRegistered();
       const r = await server.poll();
-      if (gen !== resetGen) continue;                                                // set up again meanwhile: this answer is stale
       bot.offline = false;
       if (r.status === "paired") {
         bot.paired = r; bot.pair = null;
@@ -280,45 +281,45 @@ async function connectionLoop() {
 // ---- settings: where this bot is set up, and a way to set it up again -------------------------------
 const dlg = $("settings");
 function openSettings() {
-  const where = bot.paired?.location_name || bot.paired?.location;
+  const p = bot.paired || {}, where = p.location_name || p.location;
+  const when = p.paired_on ? new Date(p.paired_on).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "";
   $("setStatus").textContent = !server ? "Running without a school server (camera and eyes only)."
-    : where ? `Set up for ${where}.` : "Not set up yet: a manager needs to scan the setup code.";
-  const loc = bot.paired?.location;
+    : where ? `${p.bot_name ? p.bot_name + ": s" : "S"}et up${p.staff ? " by " + p.staff : ""}${when ? " on " + when : ""} for ${where}.`
+    : "Not set up yet.";
+  const loc = p.location;
   $("setManage").href = server ? `${SERVER_URL.replace(/\/+$/, "")}/setup.php${loc ? "?loc=" + encodeURIComponent(loc) : ""}` : "#";
-  $("setManage").hidden = !server; $("setReset").hidden = !server;
+  $("setManage").hidden = !server;
   dlg.showModal();
 }
 $("startSettings").addEventListener("click", openSettings);
-// On the start page, say what this bot is set up for (only if it has registered before; a page view never registers)
-if (server?.dev.id) server.poll().then((r) => {
-  if (r.status === "paired") { bot.paired = r; $("startStatus").textContent = `Set up for ${r.location_name || r.location}`; }
-  else $("startStatus").textContent = "Not set up yet";
-}).catch(() => {});
-$("setClose").addEventListener("click", () => dlg.close());
-// "Set up again": forget this bot's setup, get a fresh pairing code and open the manager's setup page with it.
-$("setReset").addEventListener("click", async () => {
-  if (!confirm("Set this bot up again? It will forget its current setup on this computer, and a manager will need to pair it again.")) return;
-  const tab = window.open("", "_blank");                   // opened now, inside the click, so the browser doesn't block it
-  resetGen++;                                              // ignore any answer still on its way for the old setup
-  server.clear();                                          // a fresh identity; a manager can remove the old one on the setup page
-  input.cancel(); stopSpeaking();
-  Object.assign(bot, { paired: null, pair: null, qrUrl: null, qrMatrix: null, chat: null, caption: "", state: "connecting" });
-  $("startStatus").textContent = "";
-  dlg.close();
-  try {
-    await server.ensureRegistered();
-    const r = await server.poll();
-    if (!r.pair_url) throw new ServerError("no pairing link");
-    if (tab) tab.location.href = r.pair_url;
-    else $("startStatus").textContent = "Click Start: the setup code will show on screen.";      // the browser blocked the new tab
-    $("startStatus").textContent ||= "Setup page opened in a new tab.";
-  } catch (e) {
-    tab?.close();
-    $("startStatus").textContent = "Couldn't reach the server. Check the internet and try again.";
+// The start page says plainly whether this bot is set up, and the big button matches:
+//   not set up -> "Set up Bot" (shows the setup code on screen for a manager to scan), no settings link
+//   set up     -> "Start the bot", and the settings link
+function renderStart(state, where = "") {
+  const status = $("startStatus"), note = $("startNote");
+  status.classList.toggle("todo", state === "unpaired");
+  if (state === "unpaired") {
+    status.textContent = "This bot isn't set up yet.";
+    note.textContent = "Click Set up Bot. A setup code will appear: a manager scans it with a phone to connect this bot to your location.";
+    $("go").textContent = "Set up Bot"; $("startSettings").hidden = true;
+  } else if (state === "paired") {
+    status.textContent = `Set up for ${where}`;
+    note.textContent = "Your browser will ask to use the camera. The video stays on this computer.";
+    $("go").textContent = "Start the bot"; $("startSettings").hidden = false;
+  } else {                                                  // no school server, or couldn't check yet
+    status.textContent = "";
+    note.textContent = "Your browser will ask to use the camera. The video stays on this computer.";
+    $("go").textContent = "Start the bot"; $("startSettings").hidden = true;
   }
-  wake();                                                  // the connection loop (if running) carries on from the new identity
-});
-
+}
+// (a page view never registers a bot: a computer that has never registered is simply not set up)
+if (server && !server.dev.id) renderStart("unpaired");
+else if (server) server.poll().then((r) => {
+  if (r.status === "paired") { bot.paired = r; renderStart("paired", r.location_name || r.location); }
+  else renderStart("unpaired");
+}).catch(() => renderStart("unknown"));
+else renderStart("unknown");
+$("setClose").addEventListener("click", () => dlg.close());
 // ---- start ----------------------------------------------------------------------------------------
 // The browser only lets a page use the camera (and speak) after a click.
 $("go").addEventListener("click", async () => {
@@ -330,6 +331,7 @@ $("go").addEventListener("click", async () => {
     $("pip").hidden = false; $("start").hidden = true;
   } catch (e) {
     // No camera (or you said no): the eyes still work, and follow the mouse so you can try the face.
+    bot.noCamera = true;
     err.textContent = `${e.message || e}. Starting without the camera; the eyes will follow your mouse.`;
     addEventListener("mousemove", (m) => {
       bot.target = { x: (m.clientX / innerWidth - 0.5) * 2, y: (m.clientY / innerHeight - 0.5) * 2 };

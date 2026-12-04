@@ -16,8 +16,9 @@ export function blinkAmount(t) {
  * look: {x, y} each -1..1, where the pupils point (null = drift on their own)
  * t: clock in seconds
  * place: the location this bot is signed in to (shown under the title), or ""
+ * hint: small line under the title (e.g. how to make the eyes move), or ""
  */
-export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", look = null, t = 0, place = "" } = {}) {
+export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", look = null, t = 0, place = "", hint = "" } = {}) {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, w, h);
 
@@ -31,10 +32,10 @@ export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", 
   for (; ; fs -= 2) {
     ctx.font = `600 ${fs}px system-ui, sans-serif`;
     lines = wrap(ctx, title, w - 48);
-    pf = place ? Math.max(12, fs * 0.45) : 0;
-    if (lines.length * fs * 1.25 + (place ? pf * 1.6 : 0) <= room || fs <= 14) break;
+    pf = place || hint ? Math.max(12, fs * 0.45) : 0;
+    if (lines.length * fs * 1.25 + (place ? pf * 1.6 : 0) + (hint ? pf * 1.6 : 0) <= room || fs <= 14) break;
   }
-  const fit = Math.max(1, Math.floor((room - (place ? pf * 1.6 : 0)) / (fs * 1.25)));
+  const fit = Math.max(1, Math.floor((room - (place ? pf * 1.6 : 0) - (hint ? pf * 1.6 : 0)) / (fs * 1.25)));
   if (lines.length > fit) {                          // still too long at the smallest size: cut it with an ellipsis
     lines = lines.slice(0, fit);
     let last = lines[fit - 1];
@@ -47,6 +48,11 @@ export function drawFace(ctx, w, h, { title = "", subtitle = "", mood = "idle", 
     ctx.font = `500 ${pf}px system-ui, sans-serif`;
     ctx.fillStyle = ACCENT;
     ctx.fillText(`Location: ${place}`, w / 2, 20 + Math.max(1, lines.length) * fs * 1.25 + 2, w - 32);
+  }
+  if (hint) {                                        // small hint, under the title (and the location line)
+    ctx.font = `400 ${pf}px system-ui, sans-serif`;
+    ctx.fillStyle = ACCENT;
+    ctx.fillText(hint, w / 2, 20 + Math.max(1, lines.length) * fs * 1.25 + 2 + (place ? pf * 1.6 : 0), w - 32);
   }
 
   const xs = [w / 2 - r * 1.5, w / 2 + r * 1.5];
@@ -116,15 +122,22 @@ function wrap(ctx, text, maxW) {
 }
 
 /** The "set me up" screen: a QR code a manager scans with their phone (or opens as a link). qr = {n, dark(r, c)} or null. */
-export function drawPairScreen(ctx, w, h, { qr = null, code = "", title = "Set me up!" } = {}) {
+/** Where the pairing screen puts things, so the page's "log in on this computer" link can sit right under the drawn line. */
+export function pairLayout(w, h) {
+  const fs = Math.max(20, Math.min(w * 0.05, h * 0.07, 48));
+  const box = Math.min(w * 0.7, h * 0.55), y0 = h * 0.2;
+  const text = Math.max(16, fs * 0.55);
+  return { fs, box, y0, text, labelY: y0 + box + fs * 1.1, linkTop: y0 + box + fs * 1.1 + text * 0.55 };
+}
+
+export function drawPairScreen(ctx, w, h, { qr = null, title = "Set me up!" } = {}) {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, w, h);
-  const fs = Math.max(20, Math.min(w * 0.05, h * 0.07, 48));
+  const { fs, box, y0, text, labelY } = pairLayout(w, h), x0 = (w - box) / 2;
   ctx.fillStyle = WHITE; ctx.textAlign = "center"; ctx.textBaseline = "top";
   ctx.font = `600 ${fs}px system-ui, sans-serif`;
   ctx.fillText(title, w / 2, 20);
 
-  const box = Math.min(w * 0.7, h * 0.55), x0 = (w - box) / 2, y0 = h * 0.2;
   ctx.fillStyle = "#fff";
   ctx.fillRect(x0, y0, box, box);
   if (qr) {
@@ -134,7 +147,7 @@ export function drawPairScreen(ctx, w, h, { qr = null, code = "", title = "Set m
       if (qr.dark(r, c)) ctx.fillRect(x0 + (c + quiet) * cell, y0 + (r + quiet) * cell, Math.ceil(cell), Math.ceil(cell));
   }
   ctx.fillStyle = ACCENT; ctx.textBaseline = "alphabetic";
-  ctx.font = `${Math.max(16, fs * 0.55)}px system-ui, sans-serif`;
-  const label = code ? `Manager: scan with your phone   ${code.slice(0, 4)}-${code.slice(4)}` : "Connecting...";
-  ctx.fillText(label, w / 2, y0 + box + fs * 1.1);
+  ctx.font = `${text}px system-ui, sans-serif`;
+  // the second half of this sentence ("log in and set up on this computer") is a link drawn by the page, same size, right below
+  ctx.fillText(qr ? "Managers: scan with your phone, or" : "Connecting...", w / 2, labelY);
 }

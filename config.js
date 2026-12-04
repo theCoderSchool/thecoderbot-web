@@ -3,7 +3,7 @@ export const CONFIG = {
   // Where the bot's server lives (pairing, student lookup, chat). Add ?server=<url> to the page address to try another server.
   SERVER_URL: "https://server.thecoderschool.com/thecoderbot",
 
-  BOT_NAME: "Coder Bot",
+  BOT_NAME: "theCoderBot",
 
   // The school's time zone for saying class times, e.g. "America/Los_Angeles". Blank = this computer's.
   TIMEZONE: "",
