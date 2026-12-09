@@ -69,3 +69,7 @@ speech service** (not to the school's server). If that matters at your location,
 ## Notes
 - Face detection (MediaPipe) and the QR fallback (jsQR) load from a CDN at pinned versions.
   To work offline, download them into a `vendor/` folder and change the URLs at the top of `vision.js`.
+
+## License
+
+MIT, see [LICENSE](LICENSE). `vendor/jsQR.js` is jsQR by Cosmo Wolfe, Apache-2.0.
