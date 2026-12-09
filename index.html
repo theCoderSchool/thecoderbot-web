@@ -18,8 +18,19 @@
   <div id="start">
     <h1>theCoderBot</h1>
     <p id="startStatus" role="status"></p>
-    <p id="startNote">Your browser will ask to use the camera. The video stays on this computer.</p>
+    <p id="startNote">Your browser may ask to use the camera, and the microphone when someone chats.</p>
     <button id="go" type="button">Start the bot</button>
+    <div id="startInfo" hidden>
+      <p><b>What it does</b></p>
+      <ul>
+        <li>Its eyes follow you, using the camera.</li>
+        <li>Hold up a student's QR code from the paired location and it says hello by name and tells them their next class.</li>
+        <li>Then they can talk to it and ask questions (or type, if there is no microphone). Answers come from an AI who can connect to the internet (if your Gemini API key is a paid key). The chat ends after a minute of quiet, or when they say &ldquo;bye&rdquo; or &ldquo;log out&rdquo;.</li>
+        <li>For advanced students, you can <button id="forkMore" class="link" type="button">fork/update</button> this app and add your own functionality.</li>
+        <li>Thinking of updating/extending this app? Here's how <button id="howMore" class="link" type="button">this app works</button> from a technical perspective.</li>
+      </ul>
+      <p class="small">The camera video never leaves this computer. When you talk, Chrome sends your voice to Google to turn it into text.</p>
+    </div>
     <p id="startError" role="alert"></p>
     <button id="startSettings" class="link" type="button" hidden>Settings</button>
   </div>
@@ -29,7 +40,137 @@
     <button id="qrHelp" type="button" aria-label="What is this QR code?">?</button>
   </div>
 
-  <dialog id="qrInfo">
+  <!-- ============ HOW THIS WORKS: the big picture (edit the words freely; keep the tags) ============ -->
+  <dialog id="howInfo" class="sheet wide">
+    <button type="button" class="xclose" aria-label="Close">&times;</button>
+    <h2 tabindex="-1" autofocus>How theCoderBot works</h2>
+    <svg class="diagram" viewBox="0 0 744 156" role="img" aria-label="Diagram: 1, a web host hands out the page; 2, the browser runs the bot; 3, theCoderSchool's server handles students and your Google key; 4, Google Gemini writes the answers.">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a0dcff"/></marker></defs>
+      <g font-family="system-ui, sans-serif" fill="#f5faff" stroke="none">
+        <rect x="2" y="10" width="140" height="136" rx="10" fill="#17264f" stroke="#a0dcff" stroke-width="1.5"/>
+        <circle cx="20" cy="28" r="11" fill="#a0dcff"/><text x="20" y="32.5" text-anchor="middle" font-size="13" font-weight="700" fill="#0a1432">1</text>
+        <text x="72" y="54" text-anchor="middle" font-size="14" font-weight="700">Web host</text>
+        <text x="72" y="71" text-anchor="middle" font-size="14" font-weight="700">(page files)</text>
+        <text x="72" y="92" text-anchor="middle" fill="#a0dcff" font-size="13">Hands out</text>
+        <text x="72" y="107" text-anchor="middle" fill="#a0dcff" font-size="13">the page</text>
+        <text x="72" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="#8fe3a2">You can change</text>
+        <rect x="202" y="10" width="140" height="136" rx="10" fill="#17264f" stroke="#a0dcff" stroke-width="1.5"/>
+        <circle cx="220" cy="28" r="11" fill="#a0dcff"/><text x="220" y="32.5" text-anchor="middle" font-size="13" font-weight="700" fill="#0a1432">2</text>
+        <text x="272" y="54" text-anchor="middle" font-size="14" font-weight="700">Browser</text>
+        <text x="272" y="71" text-anchor="middle" font-size="14" font-weight="700">(the client)</text>
+        <text x="272" y="92" text-anchor="middle" fill="#a0dcff" font-size="13">Face, camera,</text>
+        <text x="272" y="107" text-anchor="middle" fill="#a0dcff" font-size="13">QR scan, mic</text>
+        <text x="272" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="#8fe3a2">You can change</text>
+        <rect x="402" y="10" width="140" height="136" rx="10" fill="#2a1c1c" stroke="#ff965a" stroke-width="2"/>
+        <circle cx="420" cy="28" r="11" fill="#ff965a"/><text x="420" y="32.5" text-anchor="middle" font-size="13" font-weight="700" fill="#0a1432">3</text>
+        <text x="472" y="54" text-anchor="middle" font-size="14" font-weight="700">theCoderSchool's</text>
+        <text x="472" y="71" text-anchor="middle" font-size="14" font-weight="700">server</text>
+        <text x="472" y="92" text-anchor="middle" fill="#a0dcff" font-size="13">Pairing, students,</text>
+        <text x="472" y="107" text-anchor="middle" fill="#a0dcff" font-size="13">your Google key</text>
+        <text x="472" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="#ffb074">Can't change</text>
+        <rect x="602" y="10" width="140" height="136" rx="10" fill="#17264f" stroke="#a0dcff" stroke-width="1.5"/>
+        <circle cx="620" cy="28" r="11" fill="#a0dcff"/><text x="620" y="32.5" text-anchor="middle" font-size="13" font-weight="700" fill="#0a1432">4</text>
+        <text x="672" y="54" text-anchor="middle" font-size="14" font-weight="700">Google Gemini</text>
+        <text x="672" y="92" text-anchor="middle" fill="#a0dcff" font-size="13">The AI that</text>
+        <text x="672" y="107" text-anchor="middle" fill="#a0dcff" font-size="13">writes answers</text>
+        <text x="672" y="132" text-anchor="middle" font-size="13" font-weight="700" fill="#a0dcff">Google's</text>
+      </g>
+      <g stroke="#a0dcff" stroke-width="1.8" fill="none" marker-end="url(#arr)">
+        <path d="M144 78 H200"/>
+        <path d="M344 78 H400"/>
+        <path d="M544 78 H600"/>
+      </g>
+      <g font-family="system-ui, sans-serif" font-size="11.5" fill="#a0dcff" text-anchor="middle">
+        <text x="172" y="68">the page</text>
+        <text x="372" y="68">questions</text>
+        <text x="572" y="68">ask the AI</text>
+      </g>
+    </svg>
+
+        <h3>The three parts</h3>
+    <ul>
+      <li><b>The client</b> is the web page on your front-desk computer. It draws the face, watches the camera, scans QR codes, listens, and speaks. Your camera video stays here. This is the part you and your students can fork and change.</li>
+      <li><b>The web host</b> stores the page's files so any computer can open the bot. <b>By default, theCoderSchool's server hosts them for you, unchanged</b> (plain static files), so you don't need a server of your own. <b>If you want to change the bot, download the files from Git and host them on a server of your own</b> so you can see your updates. The camera needs a secure <code>https</code> address, or <code>localhost</code> while testing on your own computer. The web host never sees students, questions or keys.</li>
+      <li><b>theCoderSchool's server</b> (the franchisor's) does everything sensitive: pairing a bot to your location with a manager's Pike13 login, looking students up, keeping your Google key, and asking Gemini. It is shared by all locations.</li>
+    </ul>
+
+    <h3>What can you change (if you wanted to fork this app)?</h3>
+    <ul>
+      <li><b>The client: yes.</b> The page you see on the front-desk computer: the face and colors, greetings, what it does, new features, even the location notes in <code>local_info.txt</code> (which guides the AI in natural language how to respond for your location). To change it you download the files from Git and host your own copy (see "The web host" below).</li>
+      <li><b>theCoderSchool's server: no.</b> Pairing, student lookup, where your Google key is kept, and the bot's personality and safety rules are the same for every location and shouldn't be changed by franchisees.</li>
+    </ul>
+
+    <h3>Where is the Google key?</h3>
+    <p>A manager pastes <b>your location's own Google key</b> on the setup page (Settings &rarr; Manage this bot). theCoderSchool's server stores it <b>encrypted</b>, tied to that bot. It is <b>never sent to the browser</b> and never appears in the page's code, so nobody at the front desk can read it. Each time a student asks a question, the server uses your key to ask Gemini, so the cost goes on <b>your</b> Google account. Set a budget cap there.</p>
+
+    <h3>What happens when a student says hi</h3>
+    <ol>
+      <li>The student holds up their QR code. The browser reads it, and sends only the number to theCoderSchool's server.</li>
+      <li>The server asks Pike13 who it is, using the manager's login, and sends back just a <b>first name</b> and the <b>next class</b>. The bot says hello.</li>
+      <li>The student talks. Chrome turns the voice into text (this step goes through Google's speech service).</li>
+      <li>The browser sends that text, the student's first name, and your location's notes (<code>local_info.txt</code>) to theCoderSchool's server.</li>
+      <li>The server adds the bot's personality and safety rules, asks Gemini with your key, and sends the reply text back.</li>
+      <li>The browser speaks the reply out loud.</li>
+    </ol>
+
+    <h3>What goes where</h3>
+    <ul>
+      <li><b>Camera video:</b> stays on the computer.</li>
+      <li><b>Voice:</b> becomes text in Chrome (via Google's speech service).</li>
+      <li><b>Questions and first name:</b> go to theCoderSchool's server and then Gemini.</li>
+      <li><b>Pike13 login and your Google key:</b> live only on theCoderSchool's server, encrypted.</li>
+    </ul>
+    <p><button id="howClose" type="button">Got it</button></p>
+  </dialog>
+
+  <!-- ============ READ MORE: for advanced students (edit the words freely; keep the tags) ============ -->
+  <dialog id="forkInfo" class="sheet wide">
+    <button type="button" class="xclose" aria-label="Close">&times;</button>
+    <h2 tabindex="-1" autofocus>Make theCoderBot your own</h2>
+    <p class="tag">For advanced students</p>
+    <p>theCoderBot's code is public on GitHub, so you can copy it, change it, and make it do brand-new things.</p>
+
+    <h3>Where the code lives</h3>
+    <ul>
+      <li><b>This web version</b> (runs in your browser):<br>
+        <a href="https://github.com/theCoderSchool/thecoderbot-web" target="_blank" rel="noopener">github.com/theCoderSchool/thecoderbot-web</a></li>
+      <li><b>The Raspberry Pi version</b> (runs as a bot with a movable head and camera inside a 3D printed case; beware, the physical part adds non-trivial complexity!):<br>
+        <a href="https://github.com/theCoderSchool/thecoderbot-pi" target="_blank" rel="noopener">github.com/theCoderSchool/thecoderbot-pi</a></li>
+    </ul>
+
+    <h3>How to fork it</h3>
+    <ol>
+      <li>Sign in to GitHub (Coaches, preferably use/create a student account)</li>
+      <li>Open the repository and click <b>Fork</b> (top right). That makes your own copy to change.</li>
+      <li>Download your copy to your computer (<b>Code</b> &rarr; clone, or Download ZIP).</li>
+      <li>(Web Version) In that folder, run <code>python3 -m http.server 8000</code> and open <code>http://localhost:8000</code>. You can use a pretend server to pair, see the README in the repository.</li>
+      <li>(Pi Version) See the README on git, but note that Pi setup means ordering and printing parts.</li>
+      <li>Change something, reload the page, and see what happens. Save your work with a git commit.</li>
+    </ol>
+  
+
+    <h3>Use AI to help you code</h3>
+    <p>Using AI to build new functionality can greatly simplify this, and let's be honest, make it more fun. For Coaches, it simplifies things because you don't need to be an expert - ask AI how to update the code. The project has a <code>CLAUDE.md</code> file that tells the AI how everything fits together. Ask your manager about getting a Claude or other AI account/login.</p>
+
+    <h3>Ideas for new functionality to try</h3>
+    <ul>
+      <li><b>React to hand gestures:</b> wave hello, give a thumbs-up, or play rock-paper-scissors with the bot.</li>
+      <li><b>Emotion detection:</b> smile and the bot smiles back; frown and it looks concerned.</li>
+      <li><b>Know more about the student:</b> pull extra info from Pike13 and use it in the greeting. (This needs a change on the school's server, so talk to your manager first.)</li>
+      <li><b>Connect it to an API:</b> live sports scores, Pok&eacute;mon facts from Pok&eacute;API, the weather, a joke of the day, or whatever you like. Ask the bot, "Who's winning?"</li>
+      <li><b>Give it a new look:</b> new colors, eyebrows, a hat, or a whole different robot face.</li>
+    </ul>
+
+    <h3>Ground rules</h3>
+    <ul>
+      <li>Never put a password or API key in the code. Anyone who opens the page could read it.</li>
+      <li>Camera video must stay on the computer.</li>
+    </ul>
+    <p><button id="forkClose" type="button">Got it</button></p>
+  </dialog>
+
+  <dialog id="qrInfo" class="sheet">
+    <button type="button" class="xclose" aria-label="Close">&times;</button>
     <h2>Your QR code</h2>
     <p>This is the <b>student's QR code</b>, the same one used to check in at the front desk.</p>
     <p>Hold it up to the camera and I'll scan it. Then I know your name and your next class. I'll say hello, and you can talk to me and ask me questions.</p>
@@ -38,6 +179,7 @@
   </dialog>
 
   <dialog id="settings">
+    <button type="button" class="xclose" aria-label="Close">&times;</button>
     <h2>Bot settings</h2>
     <p id="setStatus"></p>
     <p><a id="setManage" href="#" target="_blank" rel="noopener">Manage this bot</a><br>

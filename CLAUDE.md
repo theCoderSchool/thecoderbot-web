@@ -15,9 +15,10 @@ Add `?debug=1` for the on-screen debug box. `window.theCoderBot` in the browser 
   Moods: `idle`, `listening`, `thinking`, `speaking`. `look` is `{x, y}` in -1..1.
 - `vision.js`: camera, MediaPipe face detector, `FaceConfirm`, QR scanner, QR generator for the setup screen.
 - `server.js`: the school's server: `register`, `poll` (pairing), `lookup` (student), `chat`.
+- `commands.js`: `isEndCommand(text)`, the spoken "bye / log out / turn off" that ends a chat.
 - `chat.js`: listening (browser speech recognition, or the text box). `speech.js`: speaking, and how times/class names are said.
-- `local_info.txt`: facts about this location, sent to the server as extra context for the bot.
-- `tests/`: `node tests/speech.test.mjs`, `node tests/chat_input.test.mjs`; `tests/mock_server.mjs` (pretend server); `tests/server_client.test.mjs` (needs the real server's test stack).
+- `local_info.txt` (untracked; copy of `local_info.example.txt`): facts about this location, sent to the server as extra context for the bot.
+- `tests/`: `node tests/speech.test.mjs`, `node tests/chat_input.test.mjs`, `node tests/commands.test.mjs`; `tests/mock_server.mjs` (pretend server); `tests/server_client.test.mjs` (needs the real server's test stack).
 - `index.html`, `style.css`: the page.
 
 ## Rules

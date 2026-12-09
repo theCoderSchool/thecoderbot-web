@@ -22,6 +22,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
 #start button { font: inherit; font-size: 20px; padding: 14px 32px; border: 0; border-radius: 999px;
   background: #ff965a; color: #1a1030; cursor: pointer; }
 #start button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#startInfo { width: 100%; max-width: 32rem; text-align: left; margin-top: 8px; font-size: 15px; line-height: 1.45; }
+#startInfo p { max-width: none; margin: 0 0 6px; color: var(--ink); text-align: left; }
+#startInfo ul { margin: 0 0 10px; padding-left: 1.2em; text-align: left; }
+#startInfo li { margin: 4px 0; color: var(--ink); text-align: left; }
+#startInfo li button.link { padding: 0; font-size: inherit; }
+#startInfo .small { font-size: 13px; color: var(--accent); }
 #startStatus { font-size: clamp(18px, 3vw, 24px); font-weight: 600; min-height: 1.3em; color: var(--ink) !important; }
 #startStatus.todo { color: #ffd2a8 !important; }
 #start button.link { background: none; color: var(--accent); font-size: 15px; padding: 6px 10px; text-decoration: underline; border-radius: 6px; }
@@ -51,14 +57,30 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
 #qrHelp { font: inherit; font-weight: 700; width: 1.6em; height: 1.6em; padding: 0; margin-left: .4em; vertical-align: middle;
   border: 2px solid var(--accent); border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer; }
 #qrHelp:hover, #qrHelp:focus-visible { background: rgba(160, 220, 255, .25); outline: none; }
-#qrInfo { z-index: 10; max-width: min(440px, calc(100vw - 32px)); border: 2px solid rgba(160, 220, 255, .5); border-radius: 14px;
+dialog.sheet { z-index: 10; max-width: min(440px, calc(100vw - 32px)); border: 2px solid rgba(160, 220, 255, .5); border-radius: 14px;
   background: #101c40; color: var(--ink); padding: 18px 22px; font-size: 17px; line-height: 1.4; }
-#qrInfo::backdrop { background: rgba(0, 0, 0, .6); }
-#qrInfo h2 { margin: 0 0 8px; font-size: 22px; }
-#qrInfo p { margin: 10px 0; }
-#qrInfo .small { font-size: 14px; color: var(--accent); }
-#qrInfo button { font: inherit; padding: 8px 20px; border: 0; border-radius: 999px; background: #ff965a; color: #1a1030; cursor: pointer; }
-#qrInfo button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+dialog.sheet::backdrop { background: rgba(0, 0, 0, .6); }
+dialog.sheet.wide { max-width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; }
+dialog.sheet h2:focus { outline: none; }
+dialog.sheet h2 { margin: 0 0 8px; font-size: 22px; }
+.diagram { display: block; width: 100%; height: auto; margin: 10px 0 4px; }
+dialog.sheet h3 { margin: 18px 0 6px; font-size: 17px; color: var(--accent); }
+dialog.sheet ul, dialog.sheet ol { margin: 6px 0; padding-left: 1.3em; }
+dialog.sheet li { margin: 6px 0; }
+dialog.sheet a { color: var(--accent); overflow-wrap: anywhere; }
+dialog.sheet code { background: rgba(160, 220, 255, .15); padding: 1px 6px; border-radius: 5px; font-size: .92em; }
+dialog.sheet .tag { display: inline-block; margin: 0 0 4px; padding: 2px 10px; border-radius: 999px; background: rgba(255, 150, 90, .22); color: #ffd2a8; font-size: 14px; font-weight: 600; }
+dialog.sheet p { margin: 10px 0; }
+dialog.sheet .small { font-size: 14px; color: var(--accent); }
+dialog.sheet button { font: inherit; padding: 8px 20px; border: 0; border-radius: 999px; background: #ff965a; color: #1a1030; cursor: pointer; }
+dialog.sheet button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* the X in the top right of every popup (stays put while a long popup scrolls) */
+dialog button.xclose { position: sticky; top: 0; float: right; margin: -6px -8px 0 8px; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+  background: rgba(160, 220, 255, .18); color: var(--ink); font: 400 24px/1 system-ui, sans-serif; cursor: pointer; z-index: 2; }
+dialog button.xclose:hover { background: rgba(160, 220, 255, .35); }
+dialog button.xclose:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+dialog#settings button.xclose, dialog.sheet button.xclose { padding: 0; background: rgba(160, 220, 255, .18); color: var(--ink); }
 
 #debug { position: fixed; left: 8px; top: 8px; margin: 0; padding: 6px 8px; font: 12px/1.4 ui-monospace, monospace;
   background: rgba(0, 0, 0, .55); color: #9f9; border-radius: 6px; pointer-events: none; }

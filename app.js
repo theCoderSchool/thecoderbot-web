@@ -3,7 +3,8 @@
 import { CONFIG } from "./config.js";
 import { drawFace, drawPairScreen, pairLayout } from "./eyes.js";
 import { makeMeter } from "./meter.js";
-import { startCamera, loadFaceDetector, findFace, FaceConfirm, makeQrScanner, makeQr, parseGuid } from "./vision.js";
+import { isEndCommand } from "./commands.js";
+import { startCamera, loadFaceDetector, findFace, FaceConfirm, makeQrScanner, makeQr, parseGuid } from "./vision.js?v=2";     // the ?v= makes browsers (Safari!) fetch the new file; bump it when vision.js changes
 import { Server, NeedsPairing } from "./server.js";
 import { formatClass, say, stopSpeaking } from "./speech.js";
 import { makeInput } from "./chat.js";
@@ -37,7 +38,7 @@ const bot = {
   pair: null, qrUrl: null, qrMatrix: null,
   offline: false, busy: false,
   qr: null, faceBox: null,     // the last QR outline / face box, for the self-view
-  faces: 0, detectMs: 0,
+  faces: 0, detectMs: 0, qrInfo: "loading scanner...",
   heard: "", chatResult: "",   // for ?debug=1: what the microphone heard, and how the server answered
 };
 window.theCoderBot = bot;      // handy for debugging in the browser console
@@ -77,7 +78,7 @@ function frame() {
       greeting:   { title: hello, subtitle: "", mood: "listening" },
       thinking:   { title: "One moment...", subtitle: "", mood: "thinking" },
       shown:      bot.msg,
-      chat:       { title: bot.caption || (bot.chat ? `Hi ${bot.chat.name}!` : hello), subtitle: bot.mood === "listening" ? "Listening..." : "", mood: bot.mood },
+      chat:       { title: bot.caption || (bot.chat ? `Hi ${bot.chat.name}!` : hello), subtitle: bot.mood === "listening" ? (input.usingMic ? "Listening..." : 'Type below, or type "bye" to finish') : "", mood: bot.mood },
     }[bot.state] || { title: hello, subtitle: "", mood: "idle" };
     const place = bot.paired ? bot.paired.location_name || bot.paired.location || "" : "";
     const hint = (bot.state === "idle" || bot.state === "greeting") && !bot.offline
@@ -87,7 +88,7 @@ function frame() {
     const levels = listening && meter.on ? meter.levels : null;
     if (listening && !bot.caption) {            // say what the bot is doing, and notice if the microphone hears nothing
       if (bot.listenSince == null) bot.listenSince = t;
-      text.subtitle = t - bot.listenSince > 4 && meter.on && meter.quietFor(t) > 4 ? "I can't hear anything. Is your microphone on?" : "Listening... go ahead and talk";
+      text.subtitle = t - bot.listenSince > 4 && meter.on && meter.quietFor(t) > 4 ? "I can't hear anything. Is your microphone on?" : 'Listening... (say "bye" to finish)';
     } else bot.listenSince = null;
     drawFace(ctx, W, H, { ...text, place, hint, levels, look: bot.target || bot.state !== "idle" ? bot.look : null, t });
   }
@@ -102,7 +103,7 @@ function frame() {
   if (!pl.hidden) { const L = pairLayout(W, H); pl.style.top = `${L.linkTop}px`; pl.style.fontSize = `${L.text}px`; }
   $("typeform").hidden = !(bot.state === "chat" && !input.usingMic);           // the text box, when there is no microphone
   if (debug) $("debug").textContent =
-    `build ${BUILD}  state ${bot.state}${bot.offline ? " (offline)" : ""}  ${bot.paired?.location_name || ""}\nheard: ${bot.heard}\nserver: ${bot.chatResult}\nfaces ${bot.faces}  detect ${bot.detectMs.toFixed(1)} ms\nlook ${bot.look.x.toFixed(2)}, ${bot.look.y.toFixed(2)}\nserver ${SERVER_URL || "(none)"}`;
+    `build ${BUILD}  state ${bot.state}${bot.offline ? " (offline)" : ""}  ${bot.paired?.location_name || ""}\nheard: ${bot.heard}\nserver: ${bot.chatResult}\nfaces ${bot.faces}  detect ${bot.detectMs.toFixed(1)} ms\nqr ${bot.qrInfo}\nlook ${bot.look.x.toFixed(2)}, ${bot.look.y.toFixed(2)}\nserver ${SERVER_URL || "(none)"}`;
   requestAnimationFrame(frame);
 }
 
@@ -160,11 +161,13 @@ async function detectLoop(detector) {
 // ---- QR codes -------------------------------------------------------------------------------------
 async function qrLoop(scan) {
   const every = 1000 / CONFIG.QR_SCAN_FPS, seen = new Map();
+  let frames = 0, errors = 0, lastErr = "";
   for (;;) {
     await new Promise((r) => setTimeout(r, every));
-    if (video.readyState < 2) continue;
+    if (video.readyState < 2) { bot.qrInfo = "waiting for the camera picture"; continue; }
     let found = null;
-    try { found = await scan(video); } catch { /* a bad frame; try the next */ }
+    try { found = await scan(video); frames++; } catch (e) { errors++; lastErr = String(e.message || e).slice(0, 60); if (errors === 1) console.warn("QR scan:", e); }   // a bad frame; try the next
+    bot.qrInfo = `${scan.kind?.() || "?"}, ${frames} looks, ${errors} errors${lastErr ? " (" + lastErr + ")" : ""}`;
     if (!found) continue;
     const t = performance.now() / 1000, guid = parseGuid(found.text);
     bot.qr = { points: found.points, color: guid ? "#00dc46" : "#ffc800", at: t };
@@ -176,13 +179,13 @@ async function qrLoop(scan) {
 async function onQr(text, guid) {
   if (!server) { show({ title: "Got your QR code!", subtitle: text.slice(0, 60), mood: "speaking" }); return true; }
   if (bot.busy || bot.state === "pairing" || bot.state === "connecting") return false;     // a new card during a chat starts a new chat
-  if (!guid) { show({ title: "Hmm, that's not a Coder School card", subtitle: "Try your member QR code", mood: "idle" }); return true; }
+  if (!guid) { show({ title: "Hmm, that's not a theCoderSchool card", subtitle: "Try your member QR code", mood: "idle" }); return true; }
   bot.busy = true; bot.state = "thinking";
   try {
     const s = await server.lookup(guid);
     if (!s) {   // the card may simply belong to a different location than the one this bot is set up for
       const place = bot.paired?.location_name || bot.paired?.location;
-      return show({ title: "I don't know that card", subtitle: place ? `I'm set up for ${place}. Is this card from there?` : "Ask a Code Coach to help", mood: "idle" }), true;
+      return show({ title: "I don't know that card", subtitle: place ? `Maybe this student is from another location? I'm set up for ${place}.` : "Maybe this student is from another location? Ask a Code Coach to help", mood: "idle" }), true;
     }
     const next = s.nextClass ? `Your next class is ${formatClass(s.nextClass.name, s.nextClass.start_at, CONFIG.TIMEZONE)}.`
       : s.classesChecked ? "You don't have any classes booked right now." : "";
@@ -231,6 +234,11 @@ function startChat(name, nextSentence, greeting) {
       if (!said) {
         if (performance.now() / 1000 - chat.lastHeard > CONFIG.CHAT_IDLE_SECONDS) break;
         continue;
+      }
+      if (isEndCommand(said)) {                                        // "bye", "log out", "turn off": back to the QR prompt
+        bot.caption = `Bye, ${chat.name}!`; bot.mood = "speaking"; bot.heard = said; bot.chatResult = "ended by student";
+        await say(`Okay, bye ${chat.name}!`);
+        break;
       }
       bot.caption = said; bot.mood = "thinking"; bot.heard = said; bot.chatResult = "asking...";
       let reply, end = false;
@@ -316,30 +324,54 @@ $("startSettings").addEventListener("click", openSettings);
 function renderStart(state, where = "") {
   const status = $("startStatus"), note = $("startNote");
   status.classList.toggle("todo", state === "unpaired");
+  $("startInfo").hidden = state === "unpaired";             // what the bot does: shown once it is set up (or when there is no server)
   if (state === "unpaired") {
     status.textContent = "This bot isn't set up yet.";
     note.textContent = "Click Set up Bot. A setup code will appear: a manager scans it with a phone to connect this bot to your location.";
     $("go").textContent = "Set up Bot"; $("startSettings").hidden = true;
   } else if (state === "paired") {
-    status.textContent = `Set up for ${where}`;
-    note.textContent = "Your browser will ask to use the camera. The video stays on this computer.";
+    const nm = bot.paired?.bot_name;                        // same name the Settings dialog shows, so the two can be matched
+    status.textContent = `${nm ? nm + ": s" : "S"}et up for ${where}`;
+    note.textContent = "Your browser may ask to use the camera, and the microphone when someone chats.";
     $("go").textContent = "Start the bot"; $("startSettings").hidden = false;
   } else {                                                  // no school server, or couldn't check yet
     status.textContent = "";
-    note.textContent = "Your browser will ask to use the camera. The video stays on this computer.";
+    note.textContent = "Your browser may ask to use the camera, and the microphone when someone chats.";
     $("go").textContent = "Start the bot"; $("startSettings").hidden = true;
   }
 }
 // (a page view never registers a bot: a computer that has never registered is simply not set up)
+// The server answer takes a moment, so show what we saw last time straight away and correct it when the answer arrives.
+const LAST = "thecoderbot.last";
+const rememberPaired = (r) => { try { localStorage.setItem(LAST, JSON.stringify({ location: r.location, location_name: r.location_name, staff: r.staff, bot_name: r.bot_name, paired_on: r.paired_on, has_key: r.has_key })); } catch { /* private window */ } };
+const forgetPaired = () => { try { localStorage.removeItem(LAST); } catch { /* ignore */ } };
 if (server && !server.dev.id) renderStart("unpaired");
-else if (server) server.poll().then((r) => {
-  if (r.status === "paired") { bot.paired = r; renderStart("paired", r.location_name || r.location); }
-  else renderStart("unpaired");
-}).catch(() => renderStart("unknown"));
-else renderStart("unknown");
+else if (server) {
+  try { const last = JSON.parse(localStorage.getItem(LAST)); if (last?.location) { bot.paired = last; renderStart("paired", last.location_name || last.location); } } catch { /* nothing remembered */ }
+  server.poll().then((r) => {
+    if (r.status === "paired") { bot.paired = r; rememberPaired(r); renderStart("paired", r.location_name || r.location); }
+    else { forgetPaired(); bot.paired = null; renderStart("unpaired"); }
+  }).catch((e) => {
+    if (e instanceof NeedsPairing) { forgetPaired(); bot.paired = null; renderStart("unpaired"); }   // the server no longer knows this bot
+    else if (!bot.paired) renderStart("unknown");                                                   // couldn't reach it: keep what we showed
+  });
+} else renderStart("unknown");
 $("setClose").addEventListener("click", () => dlg.close());
 $("qrHelp").addEventListener("click", () => $("qrInfo").showModal());
 $("qrClose").addEventListener("click", () => $("qrInfo").close());
+// every popup: the X closes it, and so does a click on the dimmed area outside it
+for (const d of document.querySelectorAll("dialog")) {
+  d.querySelector(".xclose")?.addEventListener("click", () => d.close());
+  d.addEventListener("click", (e) => {
+    if (e.target !== d) return;                                    // a click on something inside (or a keyboard "click" on a button)
+    const r = d.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+  });
+}
+$("howMore").addEventListener("click", () => { const d = $("howInfo"); d.showModal(); d.scrollTop = 0; });
+$("howClose").addEventListener("click", () => $("howInfo").close());
+$("forkMore").addEventListener("click", () => { const d = $("forkInfo"); d.showModal(); d.scrollTop = 0; });
+$("forkClose").addEventListener("click", () => $("forkInfo").close());
 // ---- start ----------------------------------------------------------------------------------------
 // The browser only lets a page use the camera (and speak) after a click.
 $("go").addEventListener("click", async () => {
@@ -361,8 +393,7 @@ $("go").addEventListener("click", async () => {
     setTimeout(() => { $("start").hidden = true; }, 2500);
     return;
   }
-  try { detectLoop(await loadFaceDetector()); }
-  catch (e) { console.error("Face detector failed to load:", e); $("debug").hidden = false; $("debug").textContent = "face detector didn't load (offline?)"; }
-  try { qrLoop(await makeQrScanner()); }
-  catch (e) { console.error("QR scanner failed to load:", e); }
+  // The two load separately, so a slow or failed face detector never stops QR cards from being read.
+  makeQrScanner().then(qrLoop, (e) => { console.error("QR scanner failed to load:", e); bot.qrInfo = "DIDN'T LOAD: " + String(e.message || e).slice(0, 70); });
+  loadFaceDetector().then(detectLoop, (e) => { console.error("Face detector failed to load:", e); $("debug").hidden = false; $("debug").textContent = "face detector didn't load (offline?)"; });
 });

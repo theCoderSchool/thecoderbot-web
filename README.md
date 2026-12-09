@@ -25,7 +25,7 @@ No camera? The eyes follow your mouse instead.
    link) and logs in with Pike13 to connect it to your location. The manager also pastes the Google API key there.
 2. A student holds their member QR code up to the camera. The bot says hello and their next class.
 3. Then they can just talk to it. Use **Chrome or Edge** for voice. Without a microphone (or in another browser)
-   a text box appears so you can type instead. After 60 seconds of quiet the chat ends.
+   a text box appears so you can type instead. After 60 seconds of quiet the chat ends, or sooner if the student says "bye", "log out" or "turn off" (see `commands.js`).
 
 The Google key stays on the school's server. The browser never sees it.
 
@@ -34,7 +34,7 @@ the bot up, when, and for which location, with one link to the manager's page (P
 show the setup code again, so a manager can pair it afresh.
 
 ## Tell the bot about your location
-Edit `local_info.txt`: your hours, camps, address. The bot can state anything written there. Keep it short and
+Copy `local_info.example.txt` to `local_info.txt` (your copy is not tracked by git), then edit it: your hours, camps, address. The bot can state anything written there. Keep it short and
 don't put anything private in it, because it is sent to the server with each question.
 
 ## Trying it without the real server
