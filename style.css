@@ -15,6 +15,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
 #outline { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 4 / 3; pointer-events: none; }
 #pip p { margin: 0; padding: 4px 8px; font-size: 11px; color: var(--accent); background: rgba(10, 20, 50, .85); text-align: center; }
 
+/* Settings link in the corner once the bot has started */
+#gear { position: fixed; top: 12px; right: 16px; font: inherit; font-size: 14px; color: var(--accent); background: none; border: 0;
+  padding: 6px 10px; border-radius: 6px; text-decoration: underline; opacity: .55; cursor: pointer; }
+#gear:hover, #gear:focus-visible { opacity: 1; outline: none; background: rgba(160, 220, 255, .15); }
+
 #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 12px; padding: 16px; text-align: center; background: var(--bg); }
 #start h1 { font-size: clamp(28px, 6vw, 56px); margin: 0; }

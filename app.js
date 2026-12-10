@@ -318,6 +318,7 @@ function openSettings() {
   dlg.showModal();
 }
 $("startSettings").addEventListener("click", openSettings);
+$("gear").addEventListener("click", openSettings);          // the same dialog, reachable after the bot has started
 // The start page says plainly whether this bot is set up, and the big button matches:
 //   not set up -> "Set up Bot" (shows the setup code on screen for a manager to scan), no settings link
 //   set up     -> "Start the bot", and the settings link
@@ -380,7 +381,7 @@ $("go").addEventListener("click", async () => {
   if (server) connectionLoop();
   try {
     await startCamera(video);
-    $("pip").hidden = false; $("start").hidden = true;
+    $("pip").hidden = false; $("start").hidden = true; $("gear").hidden = false;
   } catch (e) {
     // No camera (or you said no): the eyes still work, and follow the mouse so you can try the face.
     bot.noCamera = true;
@@ -390,7 +391,7 @@ $("go").addEventListener("click", async () => {
       bot.lastFaceAt = performance.now() / 1000; bot.followCx = m.clientX;
       if (bot.state === "idle") bot.state = "greeting";
     });
-    setTimeout(() => { $("start").hidden = true; }, 2500);
+    setTimeout(() => { $("start").hidden = true; $("gear").hidden = false; }, 2500);
     return;
   }
   // The two load separately, so a slow or failed face detector never stops QR cards from being read.
