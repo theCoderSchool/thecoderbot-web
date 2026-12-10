@@ -327,7 +327,7 @@ function renderStart(state, where = "") {
   $("startInfo").hidden = state === "unpaired";             // what the bot does: shown once it is set up (or when there is no server)
   if (state === "unpaired") {
     status.textContent = "This bot isn't set up yet.";
-    note.textContent = "Click Set up Bot. A setup code will appear: a manager scans it with a phone to connect this bot to your location.";
+    note.textContent = "Each browser needs a one-time setup. Click Set up Bot. A setup code will appear: a manager scans it with a phone to connect this bot to your location. Be sure the manager logs into the physical location of this bot.";
     $("go").textContent = "Set up Bot"; $("startSettings").hidden = true;
   } else if (state === "paired") {
     const nm = bot.paired?.bot_name;                        // same name the Settings dialog shows, so the two can be matched
